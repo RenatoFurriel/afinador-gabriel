@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Afinador do Gabriel</title>
+<meta name="description" content="Afinador de violão simples, feito para quem está começando.">
+<meta name="theme-color" content="#15110e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Afinador">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#15110e; --bg2:#231a14; --card:#211915; --card2:#2b211b; --line:#3a2d24;
+  --text:#fbf3ea; --muted:#bba897; --dim:#7d6b5c;
+  --amber:#f5a524; --ok:#38d77f; --low:#5aa9ff; --high:#ff7a4d;
+  --state:var(--dim);
+  --font:"Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--font); color:var(--text);
+  background:radial-gradient(120% 70% at 50% 0%, #3a2618 0%, var(--bg) 60%) fixed, var(--bg);
+  min-height:100dvh; overflow-x:hidden;
+  -webkit-user-select:none; user-select:none;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.app{
+  max-width:520px; margin:0 auto; min-height:100dvh;
+  padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  display:flex; flex-direction:column; gap:14px;
+}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:20px;font-weight:800;margin:0;letter-spacing:.2px;color:var(--muted)}
+h1 b{color:var(--amber);font-weight:900}
+.icon-btn{
+  width:44px;height:44px;border-radius:50%;background:var(--card2);
+  font-size:20px;font-weight:900;color:var(--muted);border:1px solid var(--line);
+}
+
+/* ---------- Painel principal ---------- */
+.tuner{
+  position:relative; background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid var(--line); border-radius:28px; padding:18px 14px 20px;
+  box-shadow:0 20px 50px -20px #000a; text-align:center;
+  transition:box-shadow .3s, border-color .3s;
+}
+.tuner[data-state="ok"]{border-color:#2f8f5a;box-shadow:0 0 0 3px #38d77f33, 0 20px 50px -20px #000a}
+.string-tag{
+  display:inline-block; font-size:15px; font-weight:800; color:var(--muted);
+  background:#0003; border-radius:999px; padding:6px 14px; min-height:32px;
+}
+.note{
+  font-size:min(26vw,120px); line-height:1; font-weight:900; margin:8px 0 0;
+  color:var(--state); transition:color .2s; letter-spacing:-2px;
+}
+.note small{font-size:.32em;font-weight:800;letter-spacing:0;color:var(--dim);margin-left:6px;vertical-align:.9em}
+.gauge{width:100%;max-width:420px;display:block;margin:4px auto 0;overflow:visible}
+.gauge .track{fill:none;stroke:#0005;stroke-width:22}
+.gauge .zone-low{fill:none;stroke:#5aa9ff33;stroke-width:22}
+.gauge .zone-high{fill:none;stroke:#ff7a4d33;stroke-width:22}
+.gauge .zone-ok{fill:none;stroke:var(--ok);stroke-width:22;opacity:.5;transition:opacity .2s}
+.tuner[data-state="ok"] .gauge .zone-ok{opacity:1}
+.gauge .tick{stroke:#ffffff55;stroke-width:2;stroke-linecap:round}
+.gauge .tick.big{stroke:#ffffffaa;stroke-width:3}
+.gauge .lbl{fill:var(--muted);font-size:15px;font-weight:800;font-family:var(--font)}
+.gauge .lbl.l{fill:var(--low)} .gauge .lbl.h{fill:var(--high)}
+.needle{transform-box:view-box;transform-origin:160px 176px;transition:transform .12s linear, opacity .3s}
+.needle line{stroke:var(--state);stroke-width:6;stroke-linecap:round;transition:stroke .2s}
+.needle circle{fill:var(--state);transition:fill .2s}
+.tuner[data-state="idle"] .needle, .tuner[data-state="listen"] .needle{opacity:.35}
+
+.status{font-size:clamp(24px,7vw,32px);font-weight:900;margin:6px 0 2px;color:var(--state);min-height:1.25em;transition:color .2s}
+.hint{font-size:17px;font-weight:700;color:var(--text);opacity:.9;min-height:1.4em;margin:0 8px}
+.hint .arrow{display:inline-block;font-size:1.2em;vertical-align:-2px}
+.hz{font-size:13px;color:var(--dim);margin-top:8px;font-variant-numeric:tabular-nums;min-height:1.2em}
+
+.tuner[data-state="ok"]{--state:var(--ok)}
+.tuner[data-state="low"]{--state:var(--low)}
+.tuner[data-state="high"]{--state:var(--high)}
+.tuner[data-state="listen"] .status{animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.tuner.flash::after{
+  content:"";position:absolute;inset:0;border-radius:28px;pointer-events:none;
+  background:radial-gradient(circle at 50% 40%, #38d77f55, transparent 70%);
+  animation:flash .9s ease-out forwards;
+}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+
+/* ---------- Cordas ---------- */
+.strings{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:14px 12px 12px}
+.strings-head{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px}
+.strings-head span{font-weight:800;color:var(--muted);font-size:15px}
+.chip{
+  font-size:14px;font-weight:800;padding:8px 14px;border-radius:999px;
+  background:#0004;color:var(--muted);border:1px solid var(--line);
+}
+.chip.on{background:var(--amber);color:#2a1a05;border-color:var(--amber)}
+.string-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.sbtn{
+  position:relative; aspect-ratio:1/1.25; border-radius:18px; background:var(--card2);
+  border:2px solid var(--line); display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px; transition:transform .1s, border-color .2s, background .2s;
+}
+.sbtn:active{transform:scale(.94)}
+.sbtn .sn{font-size:clamp(15px,4.6vw,20px);font-weight:900;line-height:1}
+.sbtn .sl{font-size:11px;font-weight:800;color:var(--dim)}
+.sbtn .snum{font-size:11px;font-weight:800;color:var(--muted)}
+.sbtn.current{border-color:var(--amber);background:#3a2a17}
+.sbtn.locked{border-color:var(--amber);background:var(--amber);color:#2a1a05}
+.sbtn.locked .sl,.sbtn.locked .snum{color:#5a3a10}
+.sbtn .check{
+  position:absolute;top:-7px;right:-5px;width:22px;height:22px;border-radius:50%;
+  background:var(--ok);color:#06301a;font-size:14px;font-weight:900;display:none;
+  align-items:center;justify-content:center;box-shadow:0 2px 6px #0007;
+}
+.sbtn.done .check{display:flex}
+.thick{display:flex;justify-content:space-between;margin:8px 6px 0;font-size:12px;font-weight:700;color:var(--dim)}
+.progress{margin:10px 4px 0;font-size:15px;font-weight:800;color:var(--muted);text-align:center}
+.progress b{color:var(--ok)}
+
+/* ---------- Botões ---------- */
+.actions{display:grid;grid-template-columns:1fr auto;gap:10px}
+.btn{
+  min-height:56px;border-radius:18px;font-size:18px;font-weight:800;padding:0 18px;
+  background:var(--card2);border:1px solid var(--line);
+}
+.btn.primary{background:var(--amber);color:#2a1a05;border-color:var(--amber)}
+.btn:active{transform:scale(.98)}
+.btn.ghost{color:var(--muted);font-size:16px}
+.btn.playing{background:#3a2a17;border-color:var(--amber)}
+
+/* ---------- Tela inicial ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+  padding:24px 20px;background:radial-gradient(120% 70% at 50% 0%, #3a2618 0%, var(--bg) 65%);
+}
+.overlay[hidden]{display:none}
+.welcome{max-width:420px;text-align:center}
+.welcome .logo{width:112px;height:112px;margin:0 auto 18px;display:block;filter:drop-shadow(0 12px 24px #000a)}
+.welcome h2{font-size:32px;font-weight:900;margin:0 0 10px;line-height:1.1}
+.welcome h2 b{color:var(--amber)}
+.welcome p{font-size:18px;line-height:1.45;color:var(--muted);margin:0 0 26px}
+.welcome .btn{width:100%;min-height:64px;font-size:22px}
+.welcome .small{font-size:14px;color:var(--dim);margin:14px 0 0}
+.err{
+  background:#4a1d12;border:1px solid #8a3a26;color:#ffd8cc;border-radius:16px;
+  padding:14px;font-size:16px;line-height:1.4;margin:0 0 18px;text-align:left
+}
+.err[hidden]{display:none}
+
+/* ---------- Ajuda ---------- */
+dialog{
+  border:1px solid var(--line);border-radius:24px;background:var(--card);color:var(--text);
+  padding:22px 20px;max-width:460px;width:calc(100% - 32px);max-height:85dvh;
+}
+dialog::backdrop{background:#000b}
+dialog h3{margin:0 0 12px;font-size:24px;font-weight:900}
+dialog ol{padding-left:22px;margin:0 0 14px}
+dialog li{font-size:17px;line-height:1.45;margin-bottom:10px;color:var(--text)}
+dialog li b{color:var(--amber)}
+dialog .tip{background:#0003;border-radius:14px;padding:12px 14px;font-size:16px;line-height:1.45;color:var(--muted);margin-bottom:16px}
+dialog .btn{width:100%}
+.c-low{color:var(--low)} .c-high{color:var(--high)} .c-ok{color:var(--ok)}
+
+@media (max-height:700px){
+  .note{font-size:min(20vw,84px)}
+  .tuner{padding-top:12px;padding-bottom:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  .needle{transition:none} .tuner[data-state="listen"] .status{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Afinador do <b>Gabriel</b></h1>
+    <button class="icon-btn" id="helpBtn" aria-label="Como usar">?</button>
+  </header>
+
+  <section class="tuner" id="tuner" data-state="idle" aria-live="polite">
+    <div class="string-tag" id="stringTag">Toque uma corda</div>
+    <div class="note" id="noteName">–</div>
+    <svg class="gauge" id="gauge" viewBox="0 0 320 190" aria-hidden="true">
+      <g id="gaugeBg"></g>
+      <g class="needle" id="needle">
+        <line x1="160" y1="176" x2="160" y2="44"/>
+        <circle cx="160" cy="176" r="11"/>
+      </g>
+    </svg>
+    <div class="status" id="status">Vamos afinar?</div>
+    <div class="hint" id="hint">&nbsp;</div>
+    <div class="hz" id="hz">&nbsp;</div>
+  </section>
+
+  <section class="strings">
+    <div class="strings-head">
+      <span>Cordas</span>
+      <button class="chip on" id="autoBtn" aria-pressed="true">Automático</button>
+    </div>
+    <div class="string-row" id="stringRow"></div>
+    <div class="thick"><span>← mais grossa</span><span>mais fina →</span></div>
+    <p class="progress" id="progress"><b>0</b> de 6 cordas afinadas</p>
+  </section>
+
+  <div class="actions">
+    <button class="btn" id="playBtn">🔊 Ouvir a nota</button>
+    <button class="btn ghost" id="resetBtn">Recomeçar</button>
+  </div>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="welcome">
+    <img class="logo" src="icon.svg" alt="">
+    <h2>Oi, <b>Gabriel</b>!<br>Vamos afinar o violão?</h2>
+    <p>Eu escuto a corda pelo microfone e mostro se ela precisa apertar ou afrouxar.</p>
+    <div class="err" id="err" hidden></div>
+    <button class="btn primary" id="startBtn">Começar</button>
+    <p class="small">Quando o celular perguntar, toque em <b>Permitir</b> o microfone.</p>
+  </div>
+</div>
+
+<dialog id="help">
+  <h3>Como usar</h3>
+  <ol>
+    <li>Toque <b>uma corda de cada vez</b>, solta, sem apertar nenhuma casa.</li>
+    <li>Olhe o ponteiro. <span class="c-ok"><b style="color:inherit">Verde no meio</b></span> quer dizer que a corda está afinada.</li>
+    <li>Ponteiro para a <span class="c-low"><b style="color:inherit">esquerda</b></span>: a corda está grave. <b>Aperte</b> girando a tarraxa.</li>
+    <li>Ponteiro para a <span class="c-high"><b style="color:inherit">direita</b></span>: a corda está aguda. <b>Afrouxe</b> girando a tarraxa para o outro lado.</li>
+    <li>Gire <b>devagar</b>, um pouquinho de cada vez, e toque a corda de novo.</li>
+    <li>Se eu confundir a corda, toque no botão dela lá embaixo. Assim eu fico só nela.</li>
+  </ol>
+  <div class="tip">💡 Comece pela <b>6ª corda</b> (a mais grossa) e vá até a <b>1ª</b> (a mais fina). Se passar do ponto, afrouxe um pouco e aperte de novo até chegar no verde.</div>
+  <div class="tip">🔊 Não sabe como a nota soa? Toque em <b>Ouvir a nota</b> e compare com a sua corda.</div>
+  <button class="btn primary" id="helpClose">Entendi</button>
+</dialog>
+
+<script>
+(() => {
+"use strict";
+
+// ---------- Cordas (afinação padrão) ----------
+const STRINGS = [
+  { n: 6, name: "Mi",  letter: "E", f: 82.4069,  desc: "a mais grossa" },
+  { n: 5, name: "Lá",  letter: "A", f: 110.0000, desc: "" },
+  { n: 4, name: "Ré",  letter: "D", f: 146.8324, desc: "" },
+  { n: 3, name: "Sol", letter: "G", f: 195.9977, desc: "" },
+  { n: 2, name: "Si",  letter: "B", f: 246.9417, desc: "" },
+  { n: 1, name: "Mi",  letter: "E", f: 329.6276, desc: "a mais fina" },
+];
+const IN_TUNE = 5;          // cents de tolerância para "afinada"
+const HOLD_MS = 700;        // tempo afinada para marcar a corda como pronta
+const SILENCE_MS = 1200;    // sem som por esse tempo = "toque uma corda"
+
+// ---------- Elementos ----------
+const $ = id => document.getElementById(id);
+const tuner = $("tuner"), noteEl = $("noteName"), tagEl = $("stringTag"),
+      statusEl = $("status"), hintEl = $("hint"), hzEl = $("hz"),
+      needle = $("needle"), row = $("stringRow"), autoBtn = $("autoBtn"),
+      playBtn = $("playBtn"), progressEl = $("progress");
+
+// ---------- Estado ----------
+let auto = true, locked = 0, current = -1, candidate = -1, candidateCount = 0;
+const done = new Set();
+let ctx = null, analyser = null, buf = null, yinBuf = null, stream = null;
+let lastPitchAt = 0, inTuneSince = 0, muteUntil = 0, lastAnalysis = 0;
+let history = [], shownCents = 0, wakeLock = null;
+
+// ---------- Mostrador (SVG) ----------
+const CX = 160, CY = 176, R = 138, MAXDEG = 62;
+const ang = c => (Math.max(-50, Math.min(50, c)) / 50) * MAXDEG;
+const pt = (deg, r) => {
+  const a = deg * Math.PI / 180;
+  return [CX + r * Math.sin(a), CY - r * Math.cos(a)];
+};
+const arc = (c1, c2, r) => {
+  const [x1, y1] = pt(ang(c1), r), [x2, y2] = pt(ang(c2), r);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+};
+(function drawGauge() {
+  let s = `<path class="track" d="${arc(-50, 50, R)}"/>`;
+  s += `<path class="zone-low" d="${arc(-50, -IN_TUNE, R)}"/>`;
+  s += `<path class="zone-high" d="${arc(IN_TUNE, 50, R)}"/>`;
+  s += `<path class="zone-ok" d="${arc(-IN_TUNE, IN_TUNE, R)}"/>`;
+  for (let c = -50; c <= 50; c += 10) {
+    const big = c % 50 === 0 || c === 0;
+    const [x1, y1] = pt(ang(c), R - 20), [x2, y2] = pt(ang(c), R - (big ? 34 : 28));
+    s += `<line class="tick${big ? " big" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+  }
+  s += `<text class="lbl l" x="14" y="186">grave</text>`;
+  s += `<text class="lbl h" x="306" y="186" text-anchor="end">aguda</text>`;
+  $("gaugeBg").innerHTML = s;
+})();
+function setNeedle(c) { needle.style.transform = `rotate(${ang(c).toFixed(2)}deg)`; }
+
+// ---------- Botões das cordas ----------
+STRINGS.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.className = "sbtn";
+  b.innerHTML = `<span class="snum">${s.n}ª</span><span class="sn">${s.name}</span><span class="sl">${s.letter}</span><span class="check">✓</span>`;
+  b.setAttribute("aria-label", `${s.n}ª corda, ${s.name}`);
+  b.addEventListener("click", () => selectString(i));
+  row.appendChild(b);
+});
+const sbtns = [...row.children];
+
+function selectString(i) {
+  if (!auto && locked === i) { setAuto(true); return; }
+  auto = false; locked = i; current = i;
+  autoBtn.classList.remove("on"); autoBtn.setAttribute("aria-pressed", "false");
+  history = []; inTuneSince = 0;
+  refreshStrings(); showString(i);
+  if (performance.now() - lastPitchAt > SILENCE_MS) showListening();
+}
+function setAuto(on) {
+  auto = on;
+  autoBtn.classList.toggle("on", on); autoBtn.setAttribute("aria-pressed", String(on));
+  if (!on) { locked = current >= 0 ? current : nextUndone(0); current = locked; showString(current); }
+  history = []; refreshStrings();
+}
+autoBtn.addEventListener("click", () => setAuto(!auto));
+
+function refreshStrings() {
+  sbtns.forEach((b, i) => {
+    b.classList.toggle("done", done.has(i));
+    b.classList.toggle("locked", !auto && locked === i);
+    b.classList.toggle("current", auto && current === i);
+  });
+  progressEl.innerHTML = done.size === 6
+    ? `🎉 <b>Violão afinado!</b> Bom treino, Gabriel!`
+    : `<b>${done.size}</b> de 6 cordas afinadas`;
+  const target = refString();
+  playBtn.textContent = `🔊 Ouvir ${STRINGS[target].name} (${STRINGS[target].n}ª)`;
+}
+function nextUndone(from) {
+  for (let k = 0; k < 6; k++) { const i = (from + k) % 6; if (!done.has(i)) return i; }
+  return from;
+}
+function refString() { return !auto ? locked : (current >= 0 ? current : 0); }
+
+function showString(i) {
+  const s = STRINGS[i];
+  noteEl.innerHTML = `${s.name}<small>${s.letter}</small>`;
+  tagEl.textContent = `${s.n}ª corda${s.desc ? " · " + s.desc : ""}`;
+}
+
+$("resetBtn").addEventListener("click", () => {
+  done.clear(); history = []; inTuneSince = 0;
+  if (!auto) { locked = 0; current = 0; showString(0); }
+  refreshStrings(); showListening();
+});
+
+// ---------- Mensagens ----------
+function setState(st) { tuner.dataset.state = st; }
+function showListening() {
+  setState(ctx ? "listen" : "idle");
+  statusEl.textContent = ctx ? "Toque uma corda" : "Vamos afinar?";
+  hintEl.innerHTML = auto ? "Eu descubro qual é sozinho" : `Estou ouvindo só a ${STRINGS[locked].n}ª corda`;
+  hzEl.innerHTML = "&nbsp;";
+  if (auto) { noteEl.textContent = "–"; tagEl.textContent = "Toque uma corda"; current = -1; refreshStrings(); }
+  shownCents = 0; setNeedle(0);
+}
+function showPitch(i, cents, freq) {
+  const a = Math.abs(cents);
+  showString(i);
+  if (a <= IN_TUNE) {
+    setState("ok");
+    statusEl.textContent = "Afinada! 👍";
+    hintEl.textContent = done.size >= 5 && !done.has(i) ? "Última corda pronta!" : "Pode ir para a próxima corda";
+  } else if (cents < 0) {
+    setState("low");
+    statusEl.textContent = a > 30 ? "Bem grave" : "Um pouco grave";
+    hintEl.innerHTML = `<span class="arrow">⬆</span> Aperte a corda${a > 30 ? "" : " devagar"}`;
+  } else {
+    setState("high");
+    statusEl.textContent = a > 30 ? "Bem aguda" : "Um pouco aguda";
+    hintEl.innerHTML = a > 300
+      ? `⚠️ Muito esticada! Afrouxe a corda`
+      : `<span class="arrow">⬇</span> Afrouxe a corda${a > 30 ? "" : " devagar"}`;
+  }
+  hzEl.textContent = `${freq.toFixed(1)} Hz · alvo ${STRINGS[i].f.toFixed(1)} Hz`;
+}
+
+// ---------- Detecção de altura (YIN) ----------
+function yin(b, sr) {
+  const minTau = Math.max(2, Math.floor(sr / 900));
+  const maxTau = Math.min(Math.ceil(sr / 60), Math.floor(b.length / 2) - 1);
+  const W = Math.min(2048, b.length - maxTau - 1);
+  const d = yinBuf;
+  let sum = 0;
+  d[0] = 1;
+  for (let tau = 1; tau <= maxTau; tau++) {
+    let s = 0;
+    for (let i = 0; i < W; i++) { const x = b[i] - b[i + tau]; s += x * x; }
+    sum += s;
+    d[tau] = sum > 0 ? s * tau / sum : 1;
+  }
+  let tau = -1;
+  for (let t = minTau; t < maxTau; t++) {
+    if (d[t] < 0.12) {
+      while (t + 1 < maxTau && d[t + 1] < d[t]) t++;
+      tau = t; break;
+    }
+  }
+  if (tau < 0) {
+    let m = 1, mt = -1;
+    for (let t = minTau; t < maxTau; t++) if (d[t] < m) { m = d[t]; mt = t; }
+    if (m > 0.25 || mt < 0) return null;
+    tau = mt;
+  }
+  let better = tau;
+  if (tau > 0 && tau < maxTau) {
+    const s0 = d[tau - 1], s1 = d[tau], s2 = d[tau + 1];
+    const den = 2 * (2 * s1 - s2 - s0);
+    if (den !== 0) better = tau + (s2 - s0) / den;
+  }
+  return { freq: sr / better, clarity: 1 - d[tau] };
+}
+
+const centsOf = (f, ref) => 1200 * Math.log2(f / ref);
+function nearestString(f) {
+  let best = 0, bd = Infinity;
+  STRINGS.forEach((s, i) => { const d = Math.abs(centsOf(f, s.f)); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function median(a) { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; }
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!analyser || now - lastAnalysis < 40) return;
+  lastAnalysis = now;
+
+  if (now < muteUntil) return;
+  analyser.getFloatTimeDomainData(buf);
+  let rms = 0;
+  for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+
+  const r = rms > 0.006 ? yin(buf, ctx.sampleRate) : null;
+  if (!r || r.freq < 60 || r.freq > 900) {
+    if (lastPitchAt && now - lastPitchAt > SILENCE_MS) { lastPitchAt = 0; history = []; inTuneSince = 0; showListening(); }
+    else if (now - lastPitchAt > 250) history = [];
+    return;
+  }
+
+  // suaviza com a mediana das últimas leituras
+  history.push(r.freq);
+  if (history.length > 5) history.shift();
+  if (history.length < 3) return;
+  let f = median(history);
+  lastPitchAt = now;
+
+  let i;
+  if (auto) {
+    const n = nearestString(f);
+    if (current < 0) { current = n; candidate = n; candidateCount = 0; }
+    else if (n !== current) {
+      if (n === candidate) candidateCount++; else { candidate = n; candidateCount = 1; }
+      if (candidateCount >= 3) { current = n; candidateCount = 0; inTuneSince = 0; }
+    } else candidateCount = 0;
+    i = current;
+    refreshStrings();
+  } else {
+    i = locked;
+    // corrige leitura de harmônico (uma oitava acima); nunca dobra para cima, para não mandar afrouxar uma corda frouxa
+    let c = centsOf(f, STRINGS[i].f);
+    while (c > 700 && f / 2 >= 55) { f /= 2; c -= 1200; }
+  }
+
+  const cents = centsOf(f, STRINGS[i].f);
+  shownCents += (cents - shownCents) * 0.45;
+  setNeedle(shownCents);
+  showPitch(i, cents, f);
+
+  // marca como afinada depois de segurar no verde
+  if (Math.abs(cents) <= IN_TUNE) {
+    if (!inTuneSince) inTuneSince = now;
+    else if (now - inTuneSince > HOLD_MS && !done.has(i)) {
+      done.add(i); celebrate();
+      refreshStrings();
+      if (!auto && done.size < 6) {
+        const next = nextUndone(i);
+        setTimeout(() => { if (!auto && locked === i) selectString(next); }, 1400);
+      }
+    }
+  } else inTuneSince = 0;
+}
+
+function celebrate() {
+  tuner.classList.remove("flash"); void tuner.offsetWidth; tuner.classList.add("flash");
+  if (navigator.vibrate) navigator.vibrate(done.size === 6 ? [80, 60, 80, 60, 160] : 90);
+}
+
+// ---------- Som de referência ----------
+function ensureCtx() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+let refWave = null;
+function playRef() {
+  const ac = ensureCtx();
+  const s = STRINGS[refString()];
+  if (!refWave) {
+    const N = 12, real = new Float32Array(N + 1), imag = new Float32Array(N + 1);
+    for (let h = 1; h <= N; h++) imag[h] = (1 / h) * Math.pow(0.82, h - 1) * (h % 2 ? 1 : 0.8);
+    refWave = ac.createPeriodicWave(real, imag);
+  }
+  const t = ac.currentTime + 0.02, dur = 2.6;
+  const osc = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  osc.setPeriodicWave(refWave);
+  osc.frequency.value = s.f;
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(4500, t);
+  lp.frequency.exponentialRampToValueAtTime(700, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.18, t + 0.4);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(lp).connect(g).connect(ac.destination);
+  osc.start(t); osc.stop(t + dur + 0.05);
+  // não deixa o afinador "ouvir" a própria nota de referência
+  muteUntil = performance.now() + dur * 1000 + 250;
+  history = []; inTuneSince = 0;
+  playBtn.classList.add("playing");
+  if (analyser) {
+    setState("listen"); showString(refString());
+    statusEl.textContent = "Escute…";
+    hintEl.textContent = "Depois toque a sua corda e compare";
+    hzEl.innerHTML = "&nbsp;"; setNeedle(0);
+  }
+  osc.onended = () => playBtn.classList.remove("playing");
+}
+playBtn.addEventListener("click", playRef);
+
+// ---------- Microfone ----------
+async function start() {
+  const err = $("err");
+  err.hidden = true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    err.innerHTML = "Este navegador não deixa usar o microfone aqui. Abra o afinador pelo link com <b>https://</b> no Chrome ou no Safari.";
+    err.hidden = false; return;
+  }
+  try {
+    ensureCtx();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    const src = ctx.createMediaStreamSource(stream);
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 55;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1200;
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 4096;
+    src.connect(hp).connect(lp).connect(analyser);
+    buf = new Float32Array(analyser.fftSize);
+    yinBuf = new Float32Array(analyser.fftSize);
+    $("startScreen").hidden = true;
+    showListening();
+    keepAwake();
+    requestAnimationFrame(loop);
+  } catch (e) {
+    const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+    err.innerHTML = denied
+      ? "O microfone foi bloqueado. Toque no <b>cadeado</b> (ou no <b>aA</b>) ao lado do endereço, permita o <b>microfone</b> e toque em Começar de novo."
+      : "Não encontrei um microfone. Confira se nenhum outro aplicativo está usando o microfone e tente de novo.";
+    err.hidden = false;
+  }
+}
+$("startBtn").addEventListener("click", start);
+
+async function keepAwake() {
+  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && analyser) { ensureCtx(); keepAwake(); }
+});
+
+// ---------- Ajuda ----------
+const help = $("help");
+$("helpBtn").addEventListener("click", () => {
+  if (help.showModal) help.showModal(); else help.setAttribute("open", "");
+  help.scrollTop = 0;
+});
+$("helpClose").addEventListener("click", () => help.close ? help.close() : help.removeAttribute("open"));
+
+refreshStrings();
+showListening();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+})();
+</script>
+</body>
+</html>
